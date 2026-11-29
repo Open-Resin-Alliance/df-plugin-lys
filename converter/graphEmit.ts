@@ -836,6 +836,7 @@ function registerKnot(state: EmitState, knot: Knot): Knot {
   const existing = state.knotsBySite.get(key);
   if (existing) return existing;
   state.knotsBySite.set(key, knot);
+  state.format.knots.push(knot);
   return knot;
 }
 
@@ -934,7 +935,8 @@ function emitKickstand(state: EmitState, node: LysNode): void {
     build.kickstand.hostKnotId = hostKnot.id;
     build.hostKnot = hostKnot;
   }
-  state.format.kickstands.push(build);
+  state.format.roots.push(build.root);
+  state.format.kickstands.push(build.kickstand);
 
   // Publish, so a brace can attach to the column — girder members do.
   let cursor: Vec3 = {

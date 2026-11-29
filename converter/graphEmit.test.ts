@@ -235,9 +235,12 @@ describe('graphEmit — brace and kickstand', () => {
 
     assert.deepEqual(diagnostics.notYetWired, []);
     assert.equal(format.kickstands.length, 1);
-    // The root is the base end, which is the grounded one.
-    assert.equal(format.kickstands[0].root.transform.pos.z, 0);
-    assert.equal(format.kickstands[0].root.transform.pos.y, 0);
+    // The root is the base end, which is the grounded one. It is referenced by
+    // id from the shared collection, as every other type's is.
+    const kickstandRoot = format.roots.find((root) => root.id === format.kickstands[0].rootId);
+    assert.ok(kickstandRoot, 'the kickstand root is in roots[]');
+    assert.equal(kickstandRoot.transform.pos.z, 0);
+    assert.equal(kickstandRoot.transform.pos.y, 0);
     assert.equal(format.braces.length, 1);
   });
 
@@ -253,7 +256,9 @@ describe('graphEmit — brace and kickstand', () => {
     assert.deepEqual(diagnostics.skipped, []);
     assert.equal(format.kickstands.length, 1);
     // Grounded on the plate, reaching up to the twig floating in the print.
-    assert.equal(format.kickstands[0].root.transform.pos.z, 0);
+    const twigHostRoot = format.roots.find((root) => root.id === format.kickstands[0].rootId);
+    assert.ok(twigHostRoot, 'the kickstand root is in roots[]');
+    assert.equal(twigHostRoot.transform.pos.z, 0);
   });
 });
 
@@ -304,7 +309,9 @@ describe('graphEmit — completeness', () => {
     assert.deepEqual(diagnostics.notYetWired, []);
     assert.deepEqual(diagnostics.skipped, []);
     assert.equal(format.trunks.length, 2);
-    assert.equal(format.roots.length, 2);
+    // Two trunk roots plus the kickstand's: a root-owning type's root sits in
+    // the shared collection, not inside its entity.
+    assert.equal(format.roots.length, 3);
     assert.equal(format.branches.length, 1);
     assert.equal(format.leaves.length, 1);
     assert.equal(format.braces.length, 1);

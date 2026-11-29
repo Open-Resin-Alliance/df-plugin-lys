@@ -120,10 +120,7 @@ export class LysConverter {
     for (const twig of data.twigs || []) if (twig?.modelId) ids.add(twig.modelId);
     for (const stick of data.sticks || []) if (stick?.modelId) ids.add(stick.modelId);
     for (const brace of data.braces || []) if (brace?.modelId) ids.add(brace.modelId);
-    for (const kickstandBuild of data.kickstands || []) {
-      if (kickstandBuild?.root?.modelId) ids.add(kickstandBuild.root.modelId);
-      if (kickstandBuild?.kickstand?.modelId) ids.add(kickstandBuild.kickstand.modelId);
-    }
+    for (const kickstand of data.kickstands || []) if (kickstand?.modelId) ids.add(kickstand.modelId);
     return [...ids];
   }
 
@@ -143,10 +140,7 @@ export class LysConverter {
     for (const twig of data.twigs || []) twig.modelId = modelId;
     for (const stick of data.sticks || []) stick.modelId = modelId;
     for (const brace of data.braces) brace.modelId = modelId;
-    for (const kickstandBuild of data.kickstands || []) {
-      kickstandBuild.root.modelId = modelId;
-      kickstandBuild.kickstand.modelId = modelId;
-    }
+    for (const kickstand of data.kickstands || []) kickstand.modelId = modelId;
 
     console.log('[LysConverter][debug] reassignModelId', {
       targetModelId: modelId,

@@ -563,10 +563,17 @@ describe('LysConverter', () => {
         assert.strictEqual(result.leaves.length, 0, 'Kickstand candidate should not import as leaf');
         assert.strictEqual(result.kickstands?.length ?? 0, 1, 'Expected one imported kickstand build');
 
-        const build = result.kickstands![0];
-        assert.ok(build.kickstand.segments.length >= 1, 'Kickstand should include generated segments');
-        assert.strictEqual(build.hostKnot.parentShaftId.length > 0, true, 'Kickstand host knot should target a host segment id');
-        assert.strictEqual(Math.abs(build.root.transform.pos.z) < 1e-6, true, 'Kickstand root should remain grounded on plate');
+        const kickstand = result.kickstands![0];
+        assert.ok(kickstand.segments.length >= 1, 'Kickstand should include generated segments');
+
+        // Both primitives are referenced by id from the shared collections.
+        const hostKnot = result.knots.find((knot) => knot.id === kickstand.hostKnotId);
+        assert.ok(hostKnot, 'Kickstand host knot should be in knots[]');
+        assert.strictEqual(hostKnot.parentShaftId.length > 0, true, 'Kickstand host knot should target a host segment id');
+
+        const root = result.roots.find((entry) => entry.id === kickstand.rootId);
+        assert.ok(root, 'Kickstand root should be in roots[]');
+        assert.strictEqual(Math.abs(root.transform.pos.z) < 1e-6, true, 'Kickstand root should remain grounded on plate');
     });
 
     it('should correctly convert Braces (Type 0)', () => {

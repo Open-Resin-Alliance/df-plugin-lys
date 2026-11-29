@@ -133,9 +133,7 @@ export function visitSupportGeometry(
 
   for (const knot of data.knots ?? []) v.keyed(knot as Knot);
 
-  for (const build of data.kickstands ?? []) {
-    v.position(build?.root?.transform?.pos);
-    v.keyed(build?.hostKnot as Knot | undefined);
-    visitSegments(v, build?.kickstand?.segments);
+  for (const kickstand of data.kickstands ?? []) {
+    visitSegments(v, kickstand?.segments);
   }
 }
