@@ -113,11 +113,11 @@ describe('LysParser.legacyAttrStrideScore', () => {
 });
 
 describe('LysParser.parseLegacyGeometry', () => {
-  it('produces the correct vertex count from a stride-48 buffer', () => {
+  it('produces the correct vertex and triangle counts from a stride-48 buffer', () => {
     const buffer = buildLegacyStride48Blob(LEGACY_TRIS);
     const geom = parserInternals.parseLegacyGeometry(buffer);
-    const posAttr = geom.getAttribute('position');
-    assert.strictEqual(posAttr.count, 6, 'Two stride-48 triangles should yield 6 vertices');
+    assert.strictEqual(geom.getAttribute('position').count, 6, 'Two disjoint stride-48 triangles should yield 6 vertices');
+    assert.strictEqual(geom.getIndex()?.count, 6, 'Two stride-48 triangles should yield 6 indices');
   });
 
   it('swaps raw X↔Z when extracting positions from a stride-48 buffer', () => {
@@ -130,12 +130,11 @@ describe('LysParser.parseLegacyGeometry', () => {
     assert.ok(Math.abs(positions[2] - 10) < 1e-4, `Position Z should be raw X (10), got ${positions[2]}`);
   });
 
-  it('computes vertex normals on the resulting geometry', () => {
+  it('returns an indexed geometry without a normal attribute', () => {
     const buffer = buildLegacyStride48Blob(LEGACY_TRIS);
     const geom = parserInternals.parseLegacyGeometry(buffer);
-    const normalAttr = geom.getAttribute('normal');
-    assert.ok(normalAttr, 'Parsed legacy geometry should include a normal attribute');
-    assert.ok(normalAttr.count > 0, 'Normal attribute should have at least one entry');
+    assert.ok(geom.getIndex(), 'Parsed legacy geometry should be indexed');
+    assert.strictEqual(geom.getAttribute('normal'), undefined);
   });
 
   it('throws when the buffer is too short to contain any vertex data', () => {
@@ -185,6 +184,16 @@ describe('LysParser.parseGeometry', () => {
     const posAttr = geometry.getAttribute('position');
     assert.ok(posAttr, 'Expected parsed geometry to include position attribute');
     assert.ok(posAttr.count > 0, 'Expected parsed geometry to include vertices');
+  });
+
+  it('keeps the file vertices and drops triangles touching a non-finite or missing vertex', () => {
+    const geometry = parserInternals.parseGeometry(buildGeometryBlob({
+      indices: [0, 1, 2, 0, 1, 3, 0, 2, 4],
+      coords: [0, 0, 0, 1, 0, 0, 0, 1, 0, NaN, 0, 0],
+    }));
+
+    assert.strictEqual(geometry.getAttribute('position').count, 4);
+    assert.deepStrictEqual(Array.from(geometry.getIndex()!.array), [0, 1, 2]);
   });
 
   it('throws controlled validation errors for malformed payload lengths', () => {
@@ -282,13 +291,15 @@ describe('LysParser.parseLegacyGeometry with a triangle-count header', () => {
   }
 
   it('reads vertices from just after the count', () => {
-    const positions = parserInternals.parseLegacyGeometry(buildCountedBlob())
-      .getAttribute('position').array as Float32Array;
-    assert.strictEqual(positions.length, RAW.length * 9);
+    const geometry = parserInternals.parseLegacyGeometry(buildCountedBlob());
+    const positions = geometry.getAttribute('position').array as Float32Array;
+    const index = geometry.getIndex()!.array;
+    assert.strictEqual(index.length, RAW.length * 3);
     for (let t = 0; t < RAW.length; t++) {
       for (let v = 0; v < 3; v++) {
         const [x, y, z] = RAW[t].slice(v * 3, v * 3 + 3);
-        const got = Array.from(positions.subarray(t * 9 + v * 3, t * 9 + v * 3 + 3));
+        const vertex = index[t * 3 + v];
+        const got = Array.from(positions.subarray(vertex * 3, vertex * 3 + 3));
         // X↔Z swap, as for every legacy blob.
         [z, y, x].forEach((want, a) =>
           assert.ok(Math.abs(got[a] - want) < 1e-4, `tri ${t} vert ${v}: expected ${[z, y, x]}, got ${got}`));

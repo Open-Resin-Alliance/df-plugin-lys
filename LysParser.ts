@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { decode } from '@msgpack/msgpack';
+import { geometryFromIndexedMesh, weldExactPositions } from '@/utils/indexedGeometry';
 import type { LysData as LysSceneData } from './converter/types';
 
 /** One entry of the manifest's `mangoFiles` map: where a blob lives in the file. */
@@ -455,29 +456,7 @@ export class LysParser {
         // Coords
         const coords = new Float32Array(buffer.slice(coordsStart, coordsEnd));
 
-        // Construct Geometry
-        const geometry = new THREE.BufferGeometry();
-
-        // Set Attributes
-        geometry.setAttribute('position', new THREE.BufferAttribute(coords, 3));
-        geometry.setIndex(new THREE.BufferAttribute(indices, 1));
-
-        // Preserve STL-like flat shading (sharp edges).
-        // Indexed geometry with computeVertexNormals() creates smooth shading,
-        // which looks bad on mechanical parts (cylinders, etc).
-        // Converting to Non-Indexed splits vertices, ensuring flat face normals.
-        const flatGeometry = geometry.toNonIndexed();
-
-        const flatPositions = flatGeometry.getAttribute('position').array as Float32Array;
-        const cleaned = this.dropNonFiniteTriangles(flatPositions);
-        if (cleaned !== flatPositions) {
-            flatGeometry.setAttribute('position', new THREE.BufferAttribute(cleaned, 3));
-        }
-
-        // Compute normals for lighting (will now be flat per face)
-        flatGeometry.computeVertexNormals();
-
-        return flatGeometry;
+        return geometryFromIndexedMesh({ positions: coords, index: this.dropNonFiniteIndexedTriangles(coords, indices) });
     }
 
     /**
@@ -628,10 +607,7 @@ export class LysParser {
             positions = new Float32Array(buffer.slice(dataOffset, dataOffset + nVerts * 12));
         }
 
-        const geometry = new THREE.BufferGeometry();
-        geometry.setAttribute('position', new THREE.BufferAttribute(this.dropNonFiniteTriangles(positions), 3));
-        geometry.computeVertexNormals();
-        return geometry;
+        return geometryFromIndexedMesh(weldExactPositions(this.dropNonFiniteTriangles(positions)));
     }
 
     /**
@@ -658,6 +634,34 @@ export class LysParser {
             out.set(positions.subarray(keep[k], keep[k] + 9), k * 9);
         }
         return out;
+    }
+
+    /** Indexed `dropNonFiniteTriangles`; an index past the vertex table counts as non-finite. */
+    private static dropNonFiniteIndexedTriangles(coords: Float32Array, indices: Uint32Array): Uint32Array {
+        const vertexCount = Math.floor(coords.length / 3);
+        const finite = new Uint8Array(vertexCount);
+        for (let v = 0; v < vertexCount; v++) {
+            finite[v] = Number(
+                Number.isFinite(coords[v * 3]) && Number.isFinite(coords[v * 3 + 1]) && Number.isFinite(coords[v * 3 + 2]),
+            );
+        }
+        const triCount = Math.floor(indices.length / 3);
+        const out = new Uint32Array(triCount * 3);
+        let w = 0;
+        for (let t = 0; t < triCount; t++) {
+            const a = indices[t * 3];
+            const b = indices[t * 3 + 1];
+            const c = indices[t * 3 + 2];
+            if (a >= vertexCount || b >= vertexCount || c >= vertexCount) continue;
+            if (!finite[a] || !finite[b] || !finite[c]) continue;
+            out[w++] = a;
+            out[w++] = b;
+            out[w++] = c;
+        }
+        if (w === indices.length) return indices;
+
+        console.warn(`[LysParser] Dropped ${triCount - w / 3} triangle(s) with non-finite coordinates`);
+        return out.slice(0, w);
     }
 
     /**

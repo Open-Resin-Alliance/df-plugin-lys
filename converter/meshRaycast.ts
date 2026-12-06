@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { acceleratedRaycast, MeshBVH } from 'three-mesh-bvh';
+import { acceleratedRaycast, type MeshBVH } from 'three-mesh-bvh';
+import { buildMeshBVH } from '@/utils/bvh';
 
 type BVHGeometry = THREE.BufferGeometry & { boundsTree?: MeshBVH };
 
@@ -9,7 +10,7 @@ type BVHGeometry = THREE.BufferGeometry & { boundsTree?: MeshBVH };
  */
 export function ensureMeshRaycastIndex(mesh: THREE.Mesh): void {
   const geometry = mesh.geometry as BVHGeometry;
-  if (!geometry.boundsTree) geometry.boundsTree = new MeshBVH(geometry);
+  if (!geometry.boundsTree) geometry.boundsTree = buildMeshBVH(geometry);
   if (!geometry.boundingSphere) geometry.computeBoundingSphere();
 }
 
