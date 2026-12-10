@@ -36,6 +36,8 @@ export interface LysNode {
   objectIdBase: string | null;
   mini: boolean;
   isBaseTip: boolean;
+  /** True for supports placed on the interior of a hollowed model. */
+  isInFill: boolean;
   /** Present on girder/grid members; its authored column height is `settings.base.joinLength`. */
   gridNodeIndex: number | null;
 }
@@ -112,6 +114,7 @@ export function readLysNodes(data: LysData): ReadResult {
       objectIdBase: hostRef(s.objectIdBase),
       mini: s.mini === true,
       isBaseTip: s.isBaseTip === true,
+      isInFill: s.isInFill === true,
       gridNodeIndex: typeof s.gridNodeIndex === 'number' && Number.isFinite(s.gridNodeIndex)
         ? s.gridNodeIndex
         : null,

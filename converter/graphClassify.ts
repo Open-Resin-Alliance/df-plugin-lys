@@ -68,7 +68,7 @@ export function classifySupportGraph(graph: LysSupportGraph, options: ClassifyOp
   for (const node of graph.nodes) {
     const hosts = new Set([node.hostBaseId, node.hostTipId].filter((id): id is string => !!id));
     const hostCount = hosts.size as 0 | 1 | 2;
-    const grounded = Number.isFinite(node.base.z) && Math.abs(node.base.z) <= groundedZMm;
+    const grounded = !node.isInFill && Number.isFinite(node.base.z) && Math.abs(node.base.z) <= groundedZMm;
     const spanMm = distance(node.base, node.tip);
     const hasChildren = graph.childrenByHost.has(node.id);
     const base: Omit<NodeClassification, 'kind' | 'attachEnd' | 'contactEnd' | 'shaftMm' | 'reason'> = {

@@ -60,6 +60,12 @@ describe('graphClassify — 0 hosts', () => {
     assert.equal(c.kind, 'trunk');
   });
 
+  it('an isInFill support with base.z near 0 is not grounded (not a trunk)', () => {
+    const c = classify({ s: floating({ id: 's', base: { x: 0, y: 0, z: -0.1 }, tip: { x: 0, y: 0, z: 14 }, isInFill: true }) }, 's');
+    assert.equal(c.grounded, false);
+    assert.notEqual(c.kind, 'trunk');
+  });
+
   it('a non-positive cutoff disables the twig side', () => {
     const graph = buildSupportGraph(sceneOf({ s: floating({ id: 's', tip: { x: 0, y: 0, z: 11 } }) }));
     const c = classifySupportGraph(graph, { ...OPTIONS, stickVsTwigCutoffMm: 0 })[0];

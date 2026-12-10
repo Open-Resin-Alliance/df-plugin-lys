@@ -77,6 +77,8 @@ export interface LysSupport {
   parentTipId?: string | null;
   /** Marks a grid/platform girder, whose `joinLength` names its column height. */
   gridNodeIndex?: number | null;
+  /** True for supports placed on the interior of a hollowed model. */
+  isInFill?: boolean;
 }
 
 /** The tip or baseTip settings block, whichever a support carries. */

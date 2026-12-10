@@ -78,6 +78,19 @@ describe('supportGraph.readLysNodes', () => {
     assert.deepEqual(malformed.sort(), ['nanTip', 'noBase']);
   });
 
+  it('propagates isInFill to the node', () => {
+    const data = sceneOf({
+      exterior: support({ id: 'exterior' }),
+      infill: support({ id: 'infill', isInFill: true }),
+    });
+
+    const { nodes } = readLysNodes(data);
+
+    assert.equal(nodes.length, 2);
+    assert.equal(nodes[0].isInFill, false);
+    assert.equal(nodes[1].isInFill, true);
+  });
+
   it('treats a blank or absent ref as a free end, and accepts a numeric id', () => {
     const data = sceneOf({
       s1: support({ id: 's1', parentBaseId: '   ', parentTipId: 5 as unknown as string }),
