@@ -81,11 +81,8 @@ export class LysParser {
             throw new Error(`Failed to parse LYS manifest: ${e}`);
         }
 
-        // Data section starts after JSON header and optional null padding.
-        let dataStart = end;
-        while (dataStart < data.length && data[dataStart] === 0) {
-            dataStart++;
-        }
+        // The data section is 4-byte aligned
+        const dataStart = end + ((4 - (end % 4)) % 4);
 
         console.log('[LysParser] File Structure:', {
             fileSize: data.length,
