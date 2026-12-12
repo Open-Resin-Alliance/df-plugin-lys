@@ -6,7 +6,9 @@ import type {
   ModelHollowingModifier,
   ModelHolePunchPlacement,
 } from '@/features/mesh-modifiers/types';
-import { MeshBVH } from 'three-mesh-bvh';
+import type { MeshBVH } from 'three-mesh-bvh';
+import { buildMeshBVH } from '@/utils/bvh';
+import { snapshotGeometryPositions } from '@/utils/geometrySnapshot';
 import { quaternionFromGlobalEulerDegrees } from '@/utils/rotation';
 import { emitSupportGraph } from './converter/graphEmit';
 import { LysData, LysHollowing } from './converter/types';
@@ -69,22 +71,6 @@ function resolveDrillInward(
 }
 
 /** Normalize an LYS objectId field (may be string or number) to a string, or null. */
-/** Base64-encode a typed array for storage in meshModifiers. */
-function bytesToBase64(bytes: Uint8Array): string {
-  if (typeof btoa === 'function') {
-    const CHUNK_SIZE = 0x8000;
-    let binary = '';
-    for (let i = 0; i < bytes.length; i += CHUNK_SIZE) {
-      const chunk = bytes.subarray(i, i + CHUNK_SIZE);
-      binary += String.fromCharCode(...chunk);
-    }
-    return btoa(binary);
-  }
-  if (typeof Buffer !== 'undefined') {
-    return Buffer.from(bytes).toString('base64');
-  }
-  throw new Error('No base64 encoding available');
-}
 
 /**
  * High-level adapter between raw parsed LYS data and DragonFruit import payloads.
@@ -355,13 +341,11 @@ export class LysConverter {
         }
       }
 
-      const cavityPosAttr = modifierCavity?.getAttribute('position');
-      if (cavityPosAttr) {
-        const positions = cavityPosAttr.array as Float32Array;
-        const cavityBytes = new Uint8Array(positions.buffer, positions.byteOffset, positions.byteLength);
-        hollowingModifier.cavityPositionsBase64 = bytesToBase64(cavityBytes);
-        hollowingModifier.cavityPositionCount = positions.length / 3;
-        console.log(`[LysConverter][convertHollowing] Cavity mesh: ${positions.length / 3} vertices`);
+      if (modifierCavity?.getAttribute('position')) {
+        const cavitySnapshot = snapshotGeometryPositions(modifierCavity);
+        hollowingModifier.cavityPositionsBase64 = cavitySnapshot.sourcePositionsBase64;
+        hollowingModifier.cavityPositionCount = cavitySnapshot.sourcePositionCount;
+        console.log(`[LysConverter][convertHollowing] Cavity mesh: ${cavitySnapshot.sourcePositionCount} vertices`);
       } else if (targetObjectId) {
         console.log(`[LysConverter][convertHollowing] Object ${targetObjectId} has no cavity mesh of its own`);
       }
@@ -398,7 +382,7 @@ export class LysConverter {
       // an acceleration structure once, only when a tilted hole is present.
       const hasTiltedHole = holeEntries.some(([, h]) => h && h.tipRotation);
       const holeBvh = hasTiltedHole && geometry?.getAttribute('position')
-        ? new MeshBVH(geometry)
+        ? buildMeshBVH(geometry)
         : null;
       // The pre-baked cavity mesh lets us tell interior-anchored drain holes from
       // outer-surface ones when resolving the drill sign. Scoped: multi-part
@@ -416,7 +400,7 @@ export class LysConverter {
         }
       }
       const cavityBvh = hasTiltedHole && cavityGeom?.getAttribute('position')
-        ? new MeshBVH(cavityGeom)
+        ? buildMeshBVH(cavityGeom)
         : null;
 
       for (const [holeId, hole] of holeEntries) {
